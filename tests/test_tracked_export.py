@@ -9,7 +9,7 @@ from lxml import etree
 
 from delta.diff.units import units
 from delta.docx.ns import wq
-from delta.docx.parser import parse_docx
+from delta.docx.parser import parse_docx, table_children
 from delta.docx.tracked import NotWord, export_tracked
 from delta.testing.makedocx import (DOC, ENDNOTES, FLD, FNREF, FOOTNOTES, HDR, NUMBERING, P, PR, R, RELS, SECT,
                                     TBL, make_docx)
@@ -88,6 +88,29 @@ def test_table_rows_inserted_deleted_and_changed():
     root = _part(out)
     assert any(tr.find(f"{wq('trPr')}/{wq('ins')}") is not None for tr in root.iter(wq("tr")))
     assert any(tr.find(f"{wq('trPr')}/{wq('del')}") is not None for tr in root.iter(wq("tr")))
+
+
+def _sdt_cell(text: str) -> str:
+    return ('<w:sdt><w:sdtPr><w:id w:val="7"/></w:sdtPr><w:sdtContent><w:tc>' + P(text) +
+            '</w:tc></w:sdtContent></w:sdt>')
+
+
+def _sdt_row(label: str, value: str, tail: str = "z") -> str:
+    return "<w:tr><w:tc>" + P(label) + "</w:tc>" + _sdt_cell(value) + "<w:tc>" + P(tail) + "</w:tc></w:tr>"
+
+
+def test_cells_inside_content_controls_take_changes():
+    # Fill-in cells wrapped in w:sdt: a value emptied, a value edited, a value filled in.
+    a = _doc(P("Before.") + "<w:tbl>" + _sdt_row("Name:", "Nabeel Qureshi") + _sdt_row("Value:", "11,000,000 dollars")
+             + _sdt_row("Code:", "") + "</w:tbl>" + P("After."))
+    b = _doc(P("Before.") + "<w:tbl>" + _sdt_row("Name:", "") + _sdt_row("Value:", "$11M dollars")
+             + _sdt_row("Code:", "CHUBBFIRES") + "</w:tbl>" + P("After."))
+    root = _part(_round_trip(a, b))
+    rows = [table_children(tr, wq("tc")) for tr in root.iter(wq("tr"))]
+    assert [len(cells) for cells in rows] == [3, 3, 3]          # deletions go into their own cell, none added
+    assert ["".join(c.itertext()) for c in rows[0]] == ["Name:", "Nabeel Qureshi", "z"]
+    assert rows[0][1].find(f".//{wq('del')}") is not None
+    assert ["".join(c.itertext()) for c in rows[2]] == ["Code:", "CHUBBFIRES", "z"]
 
 
 def test_whole_table_deleted_and_inserted():

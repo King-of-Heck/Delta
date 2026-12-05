@@ -94,6 +94,25 @@ def test_even_and_odd_from_settings():
     assert _doc(P("x")).even_and_odd is False
 
 
+def _sdt(inner):
+    return '<w:sdt><w:sdtPr><w:id w:val="1"/></w:sdtPr><w:sdtContent>' + inner + '</w:sdtContent></w:sdt>'
+
+
+def test_cells_and_rows_inside_content_controls_are_read():
+    # Word wraps a fill-in or checkbox cell in w:sdt (and a repeating row likewise); a cell can also sit
+    # in w:customXml. Each is a real cell, in its place in the row.
+    body = ('<w:tbl><w:tblGrid><w:gridCol w:w="2000"/><w:gridCol w:w="1000"/><w:gridCol w:w="3000"/></w:tblGrid>'
+            '<w:tr><w:tc>' + P("Name:") + '</w:tc>' + _sdt('<w:tc><w:tcPr><w:gridSpan w:val="2"/></w:tcPr>'
+                                                           + P("Chubb") + '</w:tc>') + '</w:tr>'
+            '<w:tr><w:tc>' + P("SA") + '</w:tc>' + _sdt('<w:tc>' + P("☐") + '</w:tc>') +
+            '<w:customXml w:element="x"><w:tc>' + P("Aug Staff") + '</w:tc></w:customXml></w:tr>'
+            + _sdt('<w:tr><w:tc>' + P("repeated") + '</w:tc></w:tr>') + '</w:tbl>' + P("after"))
+    t = _doc(body).blocks[0]
+    assert [[c.blocks[0].text for c in r.cells] for r in t.rows] == [
+        ["Name:", "Chubb"], ["SA", "☐", "Aug Staff"], ["repeated"]]
+    assert t.rows[0].cells[1].grid_span == 2
+
+
 def test_gridspan_without_val_defaults_to_one():
     body = '<w:tbl><w:tr><w:tc><w:tcPr><w:gridSpan/></w:tcPr>' + P("a") + '</w:tc></w:tr></w:tbl>'
     d = _doc(body)

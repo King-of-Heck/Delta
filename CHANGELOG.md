@@ -1,5 +1,14 @@
 # Delta changelog
 
+## Unreleased
+
+- Table cells that Word wraps in a content control (fill-in fields and checkboxes, as on a form)
+  are now read. Before, they were skipped: their text and its changes were missing from the
+  redline, the cells after them drew in the wrong columns, and the Word document with tracked
+  changes left their edits unmarked. Rows wrapped the same way are read too.
+- Text deleted from the last row of a table, where an empty paragraph follows the table, now stays
+  in its cell. Before, it was drawn below the table as a one-row table of its own.
+
 ## v2.14.0 — Paragraph splits (2026-11-24)
 
 - A paragraph split in two (or more) with its words unchanged is shown as the paragraph mark that

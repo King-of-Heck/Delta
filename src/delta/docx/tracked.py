@@ -34,7 +34,7 @@ from ..diff.compare import compare
 from ..reader import kind_of
 from .ns import W14, wq
 from .package import Package
-from .parser import parse_package
+from .parser import parse_package, table_children
 from .revisions import accept_revisions, revision_parts
 from .trackmap import _TRANSPARENT, ParaMap
 
@@ -215,14 +215,16 @@ class _Editor:
             self.twin.setdefault(x, y)
 
     def cell(self, tc):
-        tr = tc.getparent()
-        mtr = self.twin.get(tr)
+        # The row may hold its cells inside content controls (w:sdt), so look up to the row and
+        # count cells through them.
+        tr = next(tc.iterancestors(_TR), None)
+        mtr = self.twin.get(tr) if tr is not None else None
         if mtr is None:
             return None
-        cells = mtr.findall(_TC)
+        cells = table_children(mtr, _TC)
         if not cells:
             return None
-        got = cells[min(tr.findall(_TC).index(tc), len(cells) - 1)]
+        got = cells[min(table_children(tr, _TC).index(tc), len(cells) - 1)]
         self.twin[tc] = got
         return got
 

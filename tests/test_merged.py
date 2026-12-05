@@ -98,6 +98,44 @@ def test_deleted_table_rows_keep_the_original_side_location():
     assert gone.side == "a" and gone.loc == Loc(0, 1, 0, 1) and gone.row.type == "deleted"
 
 
+def test_deletion_in_a_tables_last_row_stays_in_the_table_before_empty_paragraphs():
+    # The revised paragraph after the table is empty: the deleted cell text must still be placed
+    # with the table, not after the empty paragraph (which would make it a one-row table of its own).
+    a = TBL([["Prepared by:", "Nabeel"], ["Title:", "Senior Specialist"]]) + P("") + P("") + P("Next heading")
+    b = TBL([["Prepared by:", ""], ["Title:", ""]]) + P("") + P("") + P("Next heading")
+    items = merged_items(_cmp(a, b))
+    assert [(it.side, it.para.text, it.loc is not None) for it in items] == [
+        ("b", "Prepared by:", True), ("b", "", True), ("a", "Nabeel", True),
+        ("b", "Title:", True), ("b", "", True), ("a", "Senior Specialist", True),
+        ("b", "", False), ("b", "", False), ("b", "Next heading", False)]
+
+
+def test_deletion_at_the_end_of_a_closing_table_stays_in_it():
+    a = P("intro") + TBL([["Title:", "Senior Specialist"]]) + P("")
+    b = P("intro") + TBL([["Title:", ""]]) + P("")
+    items = merged_items(_cmp(a, b))
+    assert [(it.side, it.para.text, it.loc is not None) for it in items] == [
+        ("b", "intro", False), ("b", "Title:", True), ("b", "", True), ("a", "Senior Specialist", True),
+        ("b", "", False)]
+
+
+def test_deleted_body_paragraph_after_a_table_keeps_its_place_after_empties():
+    # Only deletions inside the table move up; a deleted body paragraph stays where it was.
+    a = TBL([["x", "gone"]]) + P("") + P("body gone") + P("kept")
+    b = TBL([["x", ""]]) + P("") + P("kept")
+    items = merged_items(_cmp(a, b))
+    assert [(it.side, it.para.text) for it in items] == [
+        ("b", "x"), ("b", ""), ("a", "gone"), ("b", ""), ("a", "body gone"), ("b", "kept")]
+
+
+def test_a_deleted_table_after_a_kept_one_keeps_its_place_after_empties():
+    a = TBL([["kept"]]) + P("") + TBL([["whole table gone"]]) + P("end")
+    b = TBL([["kept"]]) + P("") + P("end")
+    items = merged_items(_cmp(a, b))
+    assert [(it.side, it.para.text) for it in items] == [
+        ("b", "kept"), ("b", ""), ("a", "whole table gone"), ("b", "end")]
+
+
 def test_requires_the_documents():
     d = _doc(P("x"))
     c = compare_units(units(d), units(d))

@@ -463,6 +463,21 @@ def _paragraph(el, ctx: _Ctx) -> Paragraph:
     return p
 
 
+_WRAPPERS = {wq("sdt"), wq("sdtContent"), wq("customXml")}
+
+
+def table_children(el, tag: str) -> list:
+    """el's child rows or cells (tag w:tr or w:tc), looking through the content controls and custom
+    XML Word wraps them in (a fill-in or checkbox cell, a repeating row); each is still in its place."""
+    out = []
+    for c in el:
+        if c.tag == tag:
+            out.append(c)
+        elif c.tag in _WRAPPERS:
+            out.extend(table_children(c, tag))
+    return out
+
+
 def _table(el, ctx: _Ctx) -> Table:
     grid = [twips_to_pt(g.get(wq("w"))) or 0.0 for g in el.findall(f"{wq('tblGrid')}/{wq('gridCol')}")]
     ind = 0.0
@@ -470,9 +485,9 @@ def _table(el, ctx: _Ctx) -> Table:
     if ti is not None and (ti.get(wq("type")) or "dxa") == "dxa":
         ind = twips_to_pt(ti.get(wq("w"))) or 0.0
     rows = []
-    for tr in el.findall(wq("tr")):
+    for tr in table_children(el, wq("tr")):
         cells = []
-        for tc in tr.findall(wq("tc")):
+        for tc in table_children(tr, wq("tc")):
             tcpr = tc.find(wq("tcPr"))
             span, vm = 1, None
             if tcpr is not None:

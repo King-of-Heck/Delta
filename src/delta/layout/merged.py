@@ -45,8 +45,33 @@ def merged_items(cmp: Comparison) -> list[Item]:
                 out.append(Item(u.para, u.loc, "a", state["section"], r, state["emitted"], u.stream, u.note, u.part))
             state["emitted"] += 1
 
+    # original-side body table -> the revised table it shares a paragraph with (as tables.table_maps)
+    tmap: dict[int, int] = {}
+    for r in rows:
+        if r.oi is not None and r.ni is not None:
+            la, lb = cmp.a_units[r.oi].loc, cmp.b_units[r.ni].loc
+            if la is not None and lb is not None and cmp.a_units[r.oi].stream == "body":
+                tmap.setdefault(la.ti, lb.ti)
+
+    def flush_table_tail(upto: int, left: Item):
+        # Leaving a table for an empty paragraph: the deleted cell text still pending from the table
+        # just left is placed now, before the empty paragraph splits the table run (it would draw as
+        # a one-row table of its own). Stops at the first pending deletion from anywhere else (a body
+        # paragraph, a whole deleted table): that one keeps its place after the empties.
+        left_ti = left.loc.ti if left.side == "b" else tmap.get(left.loc.ti)
+        while state["emitted"] < upto:
+            r = rows[state["emitted"]]
+            if r.ni is None or (r.join == "merge" and not r.head):
+                u = cmp.a_units[r.oi]
+                if u.loc is None or u.stream != "body" or left_ti is None or tmap.get(u.loc.ti) != left_ti:
+                    return
+                out.append(Item(u.para, u.loc, "a", state["section"], r, state["emitted"], u.stream, u.note, u.part))
+            state["emitted"] += 1
+
     ni = 0
     for para, loc, where in walk(cmp.b_doc):
+        if para.is_empty and loc is None and out and out[-1].loc is not None and out[-1].stream == "body":
+            flush_table_tail(by_ni.get(ni, len(rows)), out[-1])
         if para.is_empty:
             out.append(Item(para, loc, "b", state["section"], stream=where.stream, note=where.note, part=where.part))
         else:
