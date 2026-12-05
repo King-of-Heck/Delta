@@ -202,7 +202,9 @@ def test_hidden_insertions_leave_the_page_and_load_keeps_the_current_options():
 
 
 def test_change_marks_include_changed_table_rows_and_anchor_every_number():
-    s = _session(P("aaaa") + TBL([["x", "y"]], [4680, 4680]), P("aaaa bbbb") + TBL([["x", "z"]], [4680, 4680]))
+    # a label that wraps in its narrow column makes the row taller than the changed line
+    lbl = "xxxx xxxx xxxx xxxx"
+    s = _session(P("aaaa") + TBL([[lbl, "y"]], [600, 8760]), P("aaaa bbbb") + TBL([[lbl, "z"]], [600, 8760]))
     anchors, marks = change_marks(s.layout)
     cids = {c for r in s.cmp.to_dict()["changes"] for c in r["cids"]}
     assert set(anchors) == cids == {p["cid"] for p in s.cmp.to_dict()["passages"]} and 1 in cids and len(cids) >= 2

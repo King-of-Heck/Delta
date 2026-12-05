@@ -2,7 +2,7 @@
  "bench": {
   "a": 2,
   "b": 3,
-  "digest": "eee8571a86605b3d",
+  "digest": "060a1bcb0ade2897",
   "redline": 3
  },
  "big200": {
@@ -56,7 +56,7 @@
  "gen-grid": {
   "a": 1,
   "b": 1,
-  "digest": "42dc006a4933f181",
+  "digest": "ac31067b7d67d308",
   "redline": 1
  },
  "gen-hf": {

@@ -240,7 +240,8 @@ def test_changed_table_row_gets_one_bar_for_the_whole_row():
     p = _page(L)
     x = 72 - BAR_GAP
     assert [o for o in p.of("line") if o[5] == BAR_WIDTH] == [("line", x, row.y, x, row.y + row.h, BAR_WIDTH, BLACK)]
-    assert any(o[0] == "text" and o[3] == "1" and o[5] == NUMBER_SIZE for o in p.ops)
+    # the cell's only paragraph replaced is one edited paragraph: deletion and insertion on one line
+    assert any(o[0] == "text" and o[3] == "1-2" and o[5] == NUMBER_SIZE for o in p.ops)
 
 
 def test_changes_starting_on_one_baseline_share_one_gutter_label():

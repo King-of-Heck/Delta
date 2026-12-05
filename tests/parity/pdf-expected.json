@@ -19,7 +19,7 @@
   "field": "ins_text",
   "reason": "numbering is literal text in a PDF, so inserting a clause renumbers every marker after it and each renumbered marker reads as an insertion and a deletion: the renumbered markers are text the Word comparison never sees",
   "kind": "differs",
-  "pdf_sha256": "851c3ed5614d1113ae5d9d058d734cadd896824096ea0f71d3d800073848152f"
+  "pdf_sha256": "c84b1be006b3820799d1de6462c8da5e8e92b3a9c83f732331f595b472e5c740"
  },
  {
   "alias": "r3",
@@ -49,7 +49,7 @@
   "field": "ins_text",
   "reason": "header and footer text is not compared for PDFs, so the VERSION A/B edit in the running header is absent from the PDF comparison",
   "kind": "subset-of-word",
-  "pdf_sha256": "382edc3dac9d89bb5b3211ce2365dc845b68e40bc0458933888acf73336219a8"
+  "pdf_sha256": "1792b5f045b4f35f2c8329f93fc404e832106e6c790a21b2cc12e4bcfe61de1d"
  },
  {
   "alias": "bench",

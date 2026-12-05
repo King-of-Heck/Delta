@@ -6,7 +6,8 @@ from .changes import Comparison, Passage, Row, empty_summary, row_passages
 from .fmt import fmt_diff
 from .inline import INLINE_TOKEN_CAP, PM, Seg, inline_segs, safe_inline, whole_segs
 from .lcs import lcs_ops
-from .text import categorize, content_tokens, norm, sim, sim_upper, tokenize, words_only
+from .text import (categorize, contained, content_tokens, norm, same_opening, sim, sim_upper, tokenize,
+                   words_only)
 from .units import Unit, units
 
 PAIR_THRESHOLD = 0.5
@@ -163,28 +164,86 @@ def _append_rows(orig: list[Unit], rev: list[Unit], o_t: list[str], r_t: list[st
                 paired.append((di, best))
             else:
                 paired.append((di, -1))
-        done: set[int] = set()
+        _second_chance(orig, rev, o_t, r_t, o_tok, r_tok, paired, ins, used, rows)
+        # new paragraphs standing before a paired one in the revised document go before its row, so
+        # rows (and the change numbers they carry) run in the order the page shows them
+        alone = [ji for ji in ins if ji not in used]
+        nxt = 0
+
+        def new_before(upto: int | None) -> None:
+            nonlocal nxt
+            while nxt < len(alone) and (upto is None or alone[nxt] < upto):
+                ru = rev[alone[nxt]]
+                rows.append(Row("inserted", None, alone[nxt], whole_segs(ru.text, ru.bold_runs, "ins")))
+                nxt += 1
+
         for di, ji in paired:
             if ji == -2:
+                new_before(first_of[di][2][0])
                 rows.extend(_join_rows(orig, rev, first_of[di]))
             elif ji >= 0:
+                new_before(ji)
                 ou, ru = orig[di], rev[ji]
                 row = Row("changed", di, ji, safe_inline(ou.text, ru.text, ou.bold_runs, ru.bold_runs),
                           cat=categorize(o_t[di], r_t[ji]))
                 _mark_num(row, ou, ru)
                 rows.append(row)
-                done.add(ji)
             else:
                 ou = orig[di]
                 rows.append(Row("deleted", di, None, whole_segs(ou.text, ou.bold_runs, "del")))
-        for ji in ins:
-            if ji not in done:
-                ru = rev[ji]
-                rows.append(Row("inserted", None, ji, whole_segs(ru.text, ru.bold_runs, "ins")))
+        new_before(None)
         s += 1
 
 
-JOIN_CAP = 250_000          # dels x ins of one changed block past which splits are not looked for
+def _cell(us: list[Unit], i: int) -> tuple | None:
+    u = us[i]
+    return None if u.loc is None else (u.stream, u.note, u.part, u.loc.ti, u.loc.ri, u.loc.inner, u.loc.ci)
+
+
+def _alone(us: list[Unit], i: int) -> bool:
+    """The only paragraph with text in its table cell."""
+    c = _cell(us, i)
+    return c is not None and all(_cell(us, k) != c for k in (i - 1, i + 1) if 0 <= k < len(us))
+
+
+def _same_cell(orig: list[Unit], rev: list[Unit], di: int, ji: int, eq: dict[int, int]) -> bool:
+    """A cell's only paragraph on each side, in the same place: the paragraph before each is the
+    same unchanged paragraph (the row's label) and stands in the same table row."""
+    if not (di and ji and _alone(orig, di) and _alone(rev, ji) and eq.get(di - 1) == ji - 1):
+        return False
+    po, pr, co, cr = _cell(orig, di - 1), _cell(rev, ji - 1), _cell(orig, di), _cell(rev, ji)
+    return po is not None and pr is not None and po[:6] == co[:6] and pr[:6] == cr[:6]
+
+
+def _second_chance(orig: list[Unit], rev: list[Unit], o_t: list[str], r_t: list[str], o_tok, r_tok,
+                   paired: list[tuple[int, int]], ins: list[int], used: set[int], rows: list[Row]) -> None:
+    """Deleted paragraphs the similarity pairing left alone, paired after all where the evidence
+    is plain though under half the words are shared: a table cell's only paragraph replaced in the
+    same cell; a paragraph kept almost whole inside a longer one (text.contained); two paragraphs
+    opening with the same sentence (text.same_opening). Of several, the most similar is taken."""
+    free = [ji for ji in ins if ji not in used]
+    if not free or all(ji != -1 for _, ji in paired):
+        return
+    eq = {r.oi: r.ni for r in rows if r.type == "equal" and r.join is None}
+    for k, (di, ji) in enumerate(paired):
+        if ji != -1:
+            continue
+        best, bs = -1, -1.0
+        cell = [j for j in free if j not in used and _same_cell(orig, rev, di, j, eq)]
+        for j in cell or free:
+            if j in used or rev[j].stream != orig[di].stream:
+                continue
+            if not cell and not (contained(o_tok[di], r_tok[j]) or same_opening(o_tok[di], r_tok[j])):
+                continue
+            v = sim(o_t[di], r_t[j])
+            if v > bs:
+                bs, best = v, j
+        if best >= 0:
+            used.add(best)
+            paired[k] = (di, best)
+
+
+JOIN_CAP = 250_000         # dels x ins of one changed block past which splits are not looked for
 EDITED_SHARE = 0.5          # an edited split: this share of each piece's letters unchanged, and of both sides' shared
 EDITED_WORDS = 0.6          # a candidate piece: this share of its distinct words found in the whole paragraph
 FILLER_WORDS = 3            # a paragraph this short between two pieces (a page number) is left out of the group

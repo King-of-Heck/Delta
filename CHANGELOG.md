@@ -8,6 +8,18 @@
   removed paragraph mark and only the words that changed. The same holds for a paragraph split in
   two that lost long text. Each piece must still keep half its letters, and the shared letters
   must be half of both sides' letters together, the measure paragraphs are paired by.
+- A paragraph that grew a lot is now shown as one edited paragraph, with only the added words
+  marked, when the old one is kept almost whole inside it: a title that gained a prefix and a
+  suffix, a sentence that gained a long tail. Words found only here and there do not count, and a
+  paragraph needs four words or more. Before, under half the words being shared, it was shown as
+  wholly deleted and wholly new.
+- Two paragraphs that open with the same sentence (eight words or more, lightly edited at most)
+  and go on differently are now shown as one edited paragraph.
+- A table cell's only paragraph replaced by another (a value, a name, a checkbox ticked or
+  cleared) is now shown as one edited paragraph in its cell, the old and new text on one line.
+  Before, when they shared no words, the old text and the new were drawn on separate lines.
+- Change numbers now run in the order the page shows them. Before, a new paragraph standing
+  before an edited one in the same stretch of changes took a later number than the edited one.
 
 ## v2.15.0 — Table fixes (2026-12-04)
 
