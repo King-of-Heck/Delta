@@ -1,6 +1,7 @@
 """The layout pipeline: merged items -> blocks per section -> planned breaks -> placed pages."""
 from __future__ import annotations
 
+from bisect import bisect_right
 from collections import Counter
 
 from ..diff.changes import Comparison
@@ -105,12 +106,11 @@ def _annotate_notes(blocks: list, ctx: Ctx) -> None:
     seen: set = set()
     for blk in blocks:
         if isinstance(blk, TableRowBlock):
-            keys: list[int] = []
-            for c in blk.cells:
-                for pb in c.paras:
-                    for line in pb.lines:
-                        keys += _line_keys(line.runs, seen, ctx)
-            blk.line_notes = [keys]
+            bands = blk.bands
+            per: list[list[int]] = [[] for _ in range(len(bands) - 1)]
+            for _c, _pb, _li, line, top in blk.cell_lines():
+                per[_band_at(bands, top)] += _line_keys(line.runs, seen, ctx)
+            blk.line_notes = per
         else:
             blk.line_notes = [_line_keys(line.runs, seen, ctx) for line in blk.lines]
 
@@ -152,18 +152,32 @@ def _new_page(pages: list[Page], sec: Section, section_idx: int, strip_w: float 
     return pg
 
 
-def _place_row(blk: TableRowBlock, page: Page, x: float, y: float, ctx: Ctx):
-    boxes: list[CellBox] = []
-    for c in blk.cells:
-        boxes.append(CellBox(x + c.x, y, c.w, blk.height, c.v_merge_continue))
-        cy = y + PAD_Y
-        for pb in c.paras:
-            cy += pb.space_before
-            for li, line in enumerate(pb.lines):
-                page.lines.append(place_line(pb, li, line, x + c.x + PAD_X, cy, max(MIN_CELL_W, c.w - 2 * PAD_X), ctx))
-                cy += line.height
-            cy += pb.space_after
-    page.table_rows.append(TableRowBox(x, y, blk.w, blk.height, boxes, blk.changed, list(blk.cids)))
+def _band_at(bands: list[float], top: float) -> int:
+    """The band (between consecutive break points) a line starting at row offset `top` is in."""
+    return max(0, min(len(bands) - 2, bisect_right(bands, top + 1e-6) - 1))
+
+
+def _place_row(blk: TableRowBlock, page: Page, x: float, y: float, ctx: Ctx, first: int = 0, end: int | None = None):
+    """Place bands [first, end) of the row (all of it by default) as one boxed piece at y."""
+    bands = blk.bands
+    end = len(bands) - 1 if end is None else end
+    y0, y1 = bands[first], bands[end]
+    whole = first == 0 and end == len(bands) - 1
+    changed, cids = blk.changed, list(blk.cids)
+    if not whole:
+        changed, cids = False, []
+    for c, pb, li, line, top in blk.cell_lines():
+        if not first <= _band_at(bands, top) < end:
+            continue
+        ln = place_line(pb, li, line, x + c.x + PAD_X, y + top - y0, max(MIN_CELL_W, c.w - 2 * PAD_X), ctx)
+        page.lines.append(ln)
+        if not whole:
+            # a piece is marked by the changes on its own lines, not by its paragraph as a whole
+            got = [g.cid for g in ln.runs + ln.marker if g.cid is not None] + ln.cid_starts
+            changed = changed or bool(got) or any(g.mode != "eq" or g.fmt for g in ln.runs + ln.marker)
+            cids.extend(k for k in got if k not in cids)
+    boxes = [CellBox(x + c.x, y, c.w, y1 - y0, c.v_merge_continue) for c in blk.cells]
+    page.table_rows.append(TableRowBox(x, y, blk.w, y1 - y0, boxes, changed, cids))
 
 
 def _place(blocks: list, plan: Plan, sec: Section, section_idx: int, pages: list[Page], ctx: Ctx,
@@ -234,13 +248,23 @@ def _place(blocks: list, plan: Plan, sec: Section, section_idx: int, pages: list
         if plan.before[bi]:
             st["y"] += blk.space_before
         if isinstance(blk, TableRowBlock):
-            keys = blk.line_notes[0] if blk.line_notes else []
-            if st["y"] + blk.height + brings(keys) > bottom() - reserve() + 1e-6 and not st["top"]:
-                new_page()
-            _place_row(blk, page(), ml + blk.x, st["y"], ctx)
-            pending.extend(keys)
-            st["y"] += blk.height
-            st["top"] = False
+            # One boxed piece per page: bands [first, li) go on the page being filled; a planned
+            # break (or the safety net) closes the piece there and starts the next on a new page.
+            heights = blk.line_heights
+            first, y0 = 0, st["y"]
+            for li, bh in enumerate(heights):
+                keys = blk.line_notes[li] if blk.line_notes else []
+                n = brk[(bi, li)] if li > 0 else 0
+                late = st["y"] + bh + brings(keys) > bottom() - reserve() + 1e-6 and not st["top"]
+                if n or late:
+                    if li > first:
+                        _place_row(blk, page(), ml + blk.x, y0, ctx, first, li)
+                    new_pages(n) if n else new_page()
+                    first, y0 = li, st["y"]
+                pending.extend(keys)
+                st["y"] += bh
+                st["top"] = False
+            _place_row(blk, page(), ml + blk.x, y0, ctx, first, len(heights))
         else:
             for li, line in enumerate(blk.lines):
                 if li > 0:

@@ -7,8 +7,10 @@ so a deleted paragraph or row from the original sits inside the revised row it w
 side only when the whole table was deleted): grid widths, scaled down when wider than the content
 width, equal columns when there is no grid; a cell's x/width follow the model row's grid spans.
 Row height is the tallest cell (Word's default cell margins: 5.4 pt left/right, none top/bottom),
-raised to trHeight for atLeast, fixed for exact. Rows never split across pages; a row taller than
-the page degrades to stacked paragraphs so line-level breaking applies (never off-page).
+raised to trHeight for atLeast, fixed for exact. A row that fits a page never splits across pages.
+A row taller than the page may break before any line top that no cell has a line across (`cuts`):
+it is placed as one boxed piece per page. Only when there is no such place does it degrade to
+stacked paragraphs so line-level breaking applies (never off-page).
 Equal rows stay in the table under hide-unchanged; hidden inserted/deleted rows are dropped.
 """
 from __future__ import annotations
@@ -51,11 +53,41 @@ class TableRowBlock:
     keep_next: bool = False
     keep_lines: bool = False
     page_break_before: bool = False
-    line_notes: list | None = None    # one entry: the footnote keys first referenced in the row (engine)
+    line_notes: list | None = None    # per band: the footnote keys first referenced in it (engine)
+    cuts: list[float] | None = None   # page-tall row: [0, ..., height], the places it may break (row offsets)
+
+    @property
+    def bands(self) -> list[float]:
+        """[0, ..., height]: the row's break points, just its top and bottom for a row kept whole."""
+        return self.cuts if self.cuts else [0.0, self.height]
 
     @property
     def line_heights(self) -> list[float]:
-        return [self.height]
+        b = self.bands
+        return [b[i + 1] - b[i] for i in range(len(b) - 1)]
+
+    def cell_lines(self):
+        """(cell, para block, line index, line, top offset in the row) for every line, in cell order."""
+        for c in self.cells:
+            cy = PAD_Y
+            for pb in c.paras:
+                cy += pb.space_before
+                for li, line in enumerate(pb.lines):
+                    yield c, pb, li, line, cy
+                    cy += line.height
+                cy += pb.space_after
+
+
+def row_cuts(cells: list[CellLayout], height: float) -> list[float] | None:
+    """[0, ..., height]: the line tops (after the first) where a row may break -- no cell has a line
+    across them -- or None when there is none."""
+    spans: list[tuple[float, float]] = []
+    for _c, _pb, _li, line, top in TableRowBlock(cells, 0.0, 0.0, height, 0, False, []).cell_lines():
+        spans.append((top, top + line.height))
+    eps = 1e-6
+    tops = sorted({round(t, 6) for t, _b in spans if eps < t < height - eps})
+    ok = [t for t in tops if not any(a + eps < t < b - eps for a, b in spans)]
+    return [0.0, *ok, height] if ok else None
 
 
 def table_maps(cmp) -> tuple[dict[int, int], dict[tuple[int, int], tuple[int, int]]]:
@@ -181,8 +213,9 @@ def table_blocks(group: list[Item], ctx: Ctx) -> list:
         changed = any(p.changed for p in paras_all)
         cids = list(dict.fromkeys(c for p in paras_all for c in p.cids))
         pbb = gi == 0 and bool(its[0].para.props.page_break_before) and not its[0].para.props.section_page_break
-        if h > ctx.avail_h - 12:
-            # Page-tall: an unsplittable row cannot render; degrade to stacked paragraphs.
+        cuts = row_cuts(cells, h) if h > ctx.avail_h - 12 else None
+        if cuts is None and h > ctx.avail_h - 12:
+            # Page-tall with nowhere to break: an unsplittable row cannot render; degrade to stacked paragraphs.
             for n, it in enumerate(its):
                 pb = para_block(it, None, None, ctx, avail_w=avail_w)
                 pb.x += tx
@@ -190,5 +223,6 @@ def table_blocks(group: list[Item], ctx: Ctx) -> list:
                 pb.page_break_before = pbb and n == 0
                 out.append(pb)
             continue
-        out.append(TableRowBlock(cells, tx, col_x[-1], h, its[0].section, changed, cids, page_break_before=pbb))
+        out.append(TableRowBlock(cells, tx, col_x[-1], h, its[0].section, changed, cids, page_break_before=pbb,
+                                 cuts=cuts))
     return out

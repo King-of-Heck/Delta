@@ -178,12 +178,34 @@ def test_hidden_deletions_leave_no_deleted_runs():
     assert not any(r.mode == "del" for ln in L.pages[0].lines for r in ln.runs)
 
 
-def test_a_page_tall_table_row_degrades_to_stacked_paragraphs_across_pages():
-    body = P("i") + TBL([[" ".join(["aaaa"] * 1200)]]) + P("o")     # ~67 lines: taller than a page
+def test_a_page_tall_table_row_breaks_across_pages_as_one_boxed_piece_per_page():
+    words = [f"w{i:03d}" for i in range(1200)]
+    body = P("i") + TBL([["head"], [" ".join(words)]]) + P("o")     # ~67 lines: taller than a page
     L = _lay(body, body)
     assert L.page_count == 2
-    assert all(pg.table_rows == [] for pg in L.pages)
-    assert L.pages[0].lines and L.pages[1].lines
+    p1, p2 = L.pages
+    # page 1: the head row, then the tall row starting straight under it and filling the page
+    assert [round(r.h) for r in p1.table_rows][0] == 12
+    tall1, tall2 = p1.table_rows[1], p2.table_rows[0]
+    assert tall1.y == p1.table_rows[0].y + 12
+    assert tall1.y + tall1.h <= p1.h - p1.margin_bottom + 1e-6
+    assert tall2.y == p2.margin_top
+    # each piece holds exactly the lines inside it, and every word is placed once, in order
+    for pg, row in ((p1, tall1), (p2, tall2)):
+        inside = [ln for ln in pg.lines if row.y - 1e-6 <= ln.top and ln.top + ln.height <= row.y + row.h + 1e-6
+                  and ln.runs and ln.runs[0].text.startswith("w")]
+        assert inside and round(sum(ln.height for ln in inside)) == round(row.h)
+    placed = [g.text for pg in L.pages for ln in pg.lines for g in ln.runs if g.text.startswith("w")]
+    assert placed == words
+
+
+def test_a_changed_page_tall_row_marks_each_piece_that_holds_a_change():
+    words = [f"w{i:03d}" for i in range(1200)]
+    a = P("i") + TBL([[" ".join(words)]]) + P("o")
+    b = P("i") + TBL([[" ".join(words[:-1] + ["CHANGED"])]]) + P("o")
+    L = _lay(a, b)
+    rows = [(pg.number, r.changed) for pg in L.pages for r in pg.table_rows]
+    assert rows == [(1, False), (2, True)]
 
 
 def test_empty_layout_falls_back_to_the_body_section():

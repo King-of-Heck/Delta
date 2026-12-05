@@ -8,6 +8,10 @@
   changes left their edits unmarked. Rows wrapped the same way are read too.
 - Text deleted from the last row of a table, where an empty paragraph follows the table, now stays
   in its cell. Before, it was drawn below the table as a one-row table of its own.
+- A table row taller than a page now breaks across pages as Word does, one boxed piece per page,
+  each holding the lines that fit; it may break before any line no cell has a line across. Before,
+  it lost its cells and borders and was drawn as plain paragraphs. A piece is marked changed (bar,
+  highlight) only when it holds a change. Rows that fit a page still move whole to the next page.
 
 ## v2.14.0 — Paragraph splits (2026-11-24)
 

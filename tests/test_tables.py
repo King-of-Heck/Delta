@@ -124,7 +124,40 @@ def test_hidden_deleted_row_is_dropped_but_equal_rows_stay_under_hide_unchanged(
     assert len(_blocks(c, items, show_equal=False)) == 2
 
 
-def test_page_tall_row_degrades_to_stacked_paragraphs():
+def _raw_row(*cells):
+    return "<w:tr>" + "".join("<w:tc>" + c + "</w:tc>" for c in cells) + "</w:tr>"
+
+
+def test_page_tall_row_stays_a_row_cut_at_its_line_tops():
+    # One cell of six one-line paragraphs (12 pt each), on a 40 pt page: the row keeps its cells
+    # and borders and may break before any of its lines.
+    body = P("intro") + "<w:tbl>" + _raw_row("".join(P(f"line{i}") for i in range(6))) + "</w:tbl>" + P("outro")
+    c, items = _items(body, body)
+    (blk,) = _blocks(c, items, avail_h=40)
+    assert isinstance(blk, TableRowBlock) and blk.height == 72
+    assert blk.line_heights == [12] * 6
+
+
+def test_page_tall_row_is_cut_only_where_no_cell_has_a_line_across():
+    # Cell B's lines sit 6 pt lower (space before), so they straddle A's line tops at 12 and 24;
+    # the first cut where every cell is between lines is 36, after B has ended.
+    spaced = P("b1", ppr='<w:spacing w:before="120"/>') + P("b2")
+    body = (P("intro") + "<w:tbl>" + _raw_row("".join(P(f"a{i}") for i in range(6)), spaced) + "</w:tbl>"
+            + P("outro"))
+    c, items = _items(body, body)
+    (blk,) = _blocks(c, items, avail_h=40)
+    assert isinstance(blk, TableRowBlock)
+    assert blk.line_heights == [36, 12, 12, 12]
+
+
+def test_row_that_fits_a_page_is_one_piece():
+    body = P("intro") + "<w:tbl>" + _raw_row(P("a") + P("b") + P("c")) + "</w:tbl>" + P("outro")
+    c, items = _items(body, body)
+    (blk,) = _blocks(c, items)
+    assert blk.line_heights == [36]
+
+
+def test_page_tall_row_with_nowhere_to_cut_degrades_to_stacked_paragraphs():
     body = _tbl([["aaaa", "bb"]])
     c, items = _items(body, body)
     blocks = _blocks(c, items, avail_h=20)          # any row taller than 8 pt is "page-tall"
