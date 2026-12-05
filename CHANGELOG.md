@@ -1,6 +1,6 @@
 # Delta changelog
 
-## Unreleased
+## v2.15.0 — Table fixes (2026-12-04)
 
 - Table cells that Word wraps in a content control (fill-in fields and checkboxes, as on a form)
   are now read. Before, they were skipped: their text and its changes were missing from the
