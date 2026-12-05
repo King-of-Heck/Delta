@@ -19,8 +19,7 @@ from .pieces import LayoutOptions, visible
 from .placeline import place_line
 from .planner import NOTE_SEP_PT, BlockSpec, Plan, plan_breaks
 from .sides import side_items, side_options
-from .tables import (MIN_CELL_W, PAD_X, PAD_Y, TableRowBlock, ctx_maps, table_blocks, table_maps,
-                     table_runs)
+from .tables import TableRowBlock, ctx_maps, table_blocks, table_maps, table_runs
 
 
 def build_blocks(items: list[Item], ctx: Ctx) -> list:
@@ -108,7 +107,7 @@ def _annotate_notes(blocks: list, ctx: Ctx) -> None:
         if isinstance(blk, TableRowBlock):
             bands = blk.bands
             per: list[list[int]] = [[] for _ in range(len(bands) - 1)]
-            for _c, _pb, _li, line, top in blk.cell_lines():
+            for _x, _w, _pb, _li, line, top in blk.cell_lines():
                 per[_band_at(bands, top)] += _line_keys(line.runs, seen, ctx)
             blk.line_notes = per
         else:
@@ -166,10 +165,10 @@ def _place_row(blk: TableRowBlock, page: Page, x: float, y: float, ctx: Ctx, fir
     changed, cids = blk.changed, list(blk.cids)
     if not whole:
         changed, cids = False, []
-    for c, pb, li, line, top in blk.cell_lines():
+    for lx, lw, pb, li, line, top in blk.cell_lines():
         if not first <= _band_at(bands, top) < end:
             continue
-        ln = place_line(pb, li, line, x + c.x + PAD_X, y + top - y0, max(MIN_CELL_W, c.w - 2 * PAD_X), ctx)
+        ln = place_line(pb, li, line, x + lx, y + top - y0, lw, ctx)
         page.lines.append(ln)
         if not whole:
             # a piece is marked by the changes on its own lines, not by its paragraph as a whole
@@ -177,6 +176,9 @@ def _place_row(blk: TableRowBlock, page: Page, x: float, y: float, ctx: Ctx, fir
             changed = changed or bool(got) or any(g.mode != "eq" or g.fmt for g in ln.runs + ln.marker)
             cids.extend(k for k in got if k not in cids)
     boxes = [CellBox(x + c.x, y, c.w, y1 - y0, c.v_merge_continue) for c in blk.cells]
+    # nested tables' cells, drawn with the row's own; a piece never cuts through a nested row
+    boxes += [CellBox(x + bx, y + top - y0, bw, bh, vm) for bx, top, bw, bh, vm in blk.nested_boxes()
+              if first <= _band_at(bands, top) < end]
     page.table_rows.append(TableRowBox(x, y, blk.w, y1 - y0, boxes, changed, cids))
 
 

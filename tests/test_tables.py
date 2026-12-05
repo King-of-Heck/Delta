@@ -5,7 +5,7 @@ from delta.docx.parser import parse_docx
 from delta.layout.blocks import Ctx, ParaBlock
 from delta.layout.merged import merged_items
 from delta.layout.pieces import LayoutOptions
-from delta.layout.tables import TableRowBlock, table_blocks, table_maps, table_runs
+from delta.layout.tables import PAD_X, TableRowBlock, table_blocks, table_maps, table_runs
 from delta.testing.makedocx import DOC, P, STYLES, TBL, make_docx
 from delta.testing.fakefonts import FakeResolver
 
@@ -225,3 +225,63 @@ def test_overflow_cell_beyond_the_grid_gets_no_width():
     c, items = _items(body, body)
     (blk,) = _blocks(c, items)
     assert [(cell.x, cell.w) for cell in blk.cells] == [(0, 72), (72, 72), (144, 0)]
+
+
+def _ntbl(rows, grid=None, jc=""):
+    g = ("<w:tblGrid>" + "".join(f'<w:gridCol w:w="{w}"/>' for w in grid) + "</w:tblGrid>") if grid else ""
+    pr = f'<w:tblPr><w:jc w:val="{jc}"/></w:tblPr>' if jc else ""
+    return "<w:tbl>" + pr + g + "".join(
+        "<w:tr>" + "".join(f"<w:tc>{P(c)}</w:tc>" for c in r) + "</w:tr>" for r in rows) + "</w:tbl>"
+
+
+def _outer(cell_xml, grid=4000):
+    return (P("intro") + f'<w:tbl><w:tblGrid><w:gridCol w:w="{grid}"/></w:tblGrid><w:tr><w:tc>' + cell_xml
+            + "</w:tc></w:tr></w:tbl>" + P("outro"))
+
+
+def test_a_nested_table_is_laid_out_as_rows_inside_its_cell():
+    # outer cell 200 pt wide; nested grid 1000 + 2000 twips = 50 + 100 pt, left aligned in the cell
+    body = _outer(P("top") + _ntbl([["n1", "n2"], ["n3", "n4"]], grid=[1000, 2000]) + P("end"))
+    c, items = _items(body, body)
+    (blk,) = _blocks(c, items)
+    (cell,) = blk.cells
+    kinds = [type(x).__name__ for x in cell.paras]
+    assert kinds == ["ParaBlock", "NestedRow", "NestedRow", "ParaBlock"]
+    assert blk.height == 48
+    lines = {pb.lines[li].runs[0].text: (x, top) for x, _w, pb, li, _ln, top in blk.cell_lines()}
+    content = PAD_X                       # the outer cell's content left, row-relative
+    assert lines["top"] == (content, 0) and lines["end"] == (content, 36)
+    assert lines["n1"] == (content + PAD_X, 12) and lines["n2"] == (content + 50 + PAD_X, 12)
+    assert lines["n4"] == (content + 50 + PAD_X, 24)
+    boxes = [(round(x, 2), top, w, h) for x, top, w, h, _vm in blk.nested_boxes()]
+    assert boxes == [(content, 12, 50, 12), (content + 50, 12, 100, 12),
+                     (content, 24, 50, 12), (content + 50, 24, 100, 12)]
+
+
+def test_a_centred_nested_table_sits_in_the_middle_of_the_cell():
+    body = _outer(_ntbl([["n1"]], grid=[1000], jc="center"))
+    c, items = _items(body, body)
+    (blk,) = _blocks(c, items)
+    (x, _top, w, _h, _vm), = blk.nested_boxes()
+    assert w == 50 and x == PAD_X + (200 - 2 * PAD_X - 50) / 2
+
+
+def test_a_deleted_nested_row_is_its_own_nested_row_in_the_cell():
+    a = _outer(_ntbl([["k1", "k2"], ["gone1", "gone2"]], grid=[1000, 2000]))
+    b = _outer(_ntbl([["k1", "k2"]], grid=[1000, 2000]))
+    c, items = _items(a, b)
+    (blk,) = _blocks(c, items)
+    rows = [x for x in blk.cells[0].paras if type(x).__name__ == "NestedRow"]
+    assert len(rows) == 2
+    texts = [[pb.lines[0].runs[0].text for cl in r.cells for pb in cl.paras] for r in rows]
+    assert texts == [["k1", "k2"], ["gone1", "gone2"]]
+    assert blk.changed
+
+
+def test_a_page_tall_row_never_breaks_inside_a_nested_row():
+    # the nested row's left cell holds three lines: no cut may fall at 24 or 36 (inside it)
+    nested = "<w:tbl><w:tr><w:tc>" + P("a") + P("b") + P("c") + "</w:tc><w:tc>" + P("z") + "</w:tc></w:tr></w:tbl>"
+    body = _outer(P("p0") + nested + P("p1") + P("p2"))
+    c, items = _items(body, body)
+    (blk,) = _blocks(c, items, avail_h=40)
+    assert blk.bands == [0, 12, 48, 60, 72]

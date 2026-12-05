@@ -39,6 +39,7 @@ class Ctx:
     hf_items: dict = field(default_factory=dict)  # (stream, part) -> header/footer Items (chrome.hf_groups)
     parts: dict = field(default_factory=dict)     # (stream, part) -> its ParaBlocks at this width (chrome.part_blocks)
     chrome_w: float | None = None   # full content width for headers/footers (None -> use content_w)
+    nested: dict | None = None      # nested-table correspondence (tables.nested_maps), built on first use
 
 
 @dataclass

@@ -507,3 +507,18 @@ def test_empty_paragraphs_at_the_top_of_a_section_do_not_push_its_first_text_a_p
     real = P("toc end") + '<w:p><w:r><w:br w:type="page"/></w:r></w:p>' + "<w:p/>" + P("Schedule")
     L2 = _lay(real, real)
     assert L2.page_count == 2 and "".join(g.text for g in L2.pages[1].lines[-1].runs) == "Schedule"
+
+
+def test_a_nested_table_draws_its_own_cell_boxes_inside_the_outer_cell():
+    inner = ("<w:tbl><w:tblGrid><w:gridCol w:w=\"1000\"/><w:gridCol w:w=\"2000\"/></w:tblGrid>"
+             "<w:tr><w:tc>" + P("n1") + "</w:tc><w:tc>" + P("n2") + "</w:tc></w:tr></w:tbl>")
+    body = P("i") + "<w:tbl><w:tr><w:tc>" + P("top") + inner + "</w:tc></w:tr></w:tbl>" + P("o")
+    L = _lay(body, body)
+    (row,) = L.pages[0].table_rows
+    assert len(row.cells) == 3                      # the outer cell, then the nested row's two
+    outer, n1, n2 = row.cells
+    assert (n1.y, n1.h, n1.w, n2.w) == (outer.y + 12, 12, 50, 100)
+    assert n1.x == outer.x + 5.4 and n2.x == n1.x + 50
+    tops = {ln.runs[0].text: (ln.x, ln.top) for ln in L.pages[0].lines if ln.runs}
+    assert tops["n1"][1] == tops["n2"][1] == outer.y + 12
+    assert tops["n2"][0] == n2.x + 5.4

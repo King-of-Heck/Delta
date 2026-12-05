@@ -12,6 +12,12 @@
   each holding the lines that fit; it may break before any line no cell has a line across. Before,
   it lost its cells and borders and was drawn as plain paragraphs. A piece is marked changed (bar,
   highlight) only when it holds a change. Rows that fit a page still move whole to the next page.
+- A table inside a table cell is now drawn as a table, with its own rows, columns and borders,
+  among the cell's paragraphs. Before, its cells were drawn as a column of separate lines. A row
+  added or deleted in it is shown as its own row there. A long row never breaks across a page
+  inside a nested row. Change counts are unchanged.
+- A table set to centred or right-aligned in Word is placed that way. Before, every table sat at
+  the left margin (or its indent).
 
 ## v2.14.0 — Paragraph splits (2026-11-24)
 

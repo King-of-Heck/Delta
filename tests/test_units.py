@@ -58,3 +58,23 @@ def test_a_reference_to_a_missing_note_yields_nothing():
     from delta.testing.makedocx import FNREF, PR, R
     d = _doc(PR(R("x") + FNREF(7)))
     assert [p.text for p, _l, _w in walk(d)] == ["x"]
+
+
+def _nested(rows):
+    return "<w:tbl>" + "".join(
+        "<w:tr>" + "".join(f"<w:tc>{c}</w:tc>" for c in r) + "</w:tr>" for r in rows) + "</w:tbl>"
+
+
+def test_a_nested_table_paragraph_carries_its_place_inside_the_outer_cell():
+    inner = _nested([[P("n1"), P("n2")], [P("n3"), P("n4")]])
+    deeper = _nested([[P("d1")]])
+    d = _doc(_nested([[P("before") + inner + P("between") + _nested([[deeper + P("x")]]) + P("after"), P("side")]]))
+    got = [(u.text, u.loc) for u in units(d)]
+    assert got == [
+        ("before", Loc(0, 0, 0, 2)),
+        ("n1", Loc(0, 0, 0, 2, ((0, 0, 0, 2),))), ("n2", Loc(0, 0, 0, 2, ((0, 0, 1, 2),))),
+        ("n3", Loc(0, 0, 0, 2, ((0, 1, 0, 2),))), ("n4", Loc(0, 0, 0, 2, ((0, 1, 1, 2),))),
+        ("between", Loc(0, 0, 0, 2)),
+        ("d1", Loc(0, 0, 0, 2, ((1, 0, 0, 1), (0, 0, 0, 1)))), ("x", Loc(0, 0, 0, 2, ((1, 0, 0, 1),))),
+        ("after", Loc(0, 0, 0, 2)), ("side", Loc(0, 0, 1, 2))]
+    assert Loc(0, 0, 0, 2, ((0, 0, 1, 2),)).as_dict() == {"ti": 0, "ri": 0, "ci": 0, "cols": 2}

@@ -60,6 +60,13 @@ def test_style_chain_and_numbering():
     assert top.runs[0].props.size_pt == 10.0 and d.default_font == "Georgia" and d.default_size_pt == 10.0
 
 
+def test_table_alignment_is_read():
+    tbl = lambda pr: "<w:tbl>" + pr + "<w:tr><w:tc>" + P("x") + "</w:tc></w:tr></w:tbl>"
+    d = _doc(tbl('<w:tblPr><w:jc w:val="center"/></w:tblPr>') + tbl('<w:tblPr><w:jc w:val="end"/></w:tblPr>')
+             + tbl("") + tbl('<w:tblPr><w:jc w:val="left"/></w:tblPr>'))
+    assert [b.align for b in d.blocks] == ["center", "right", "left", "left"]
+
+
 def test_table_with_span_and_vmerge():
     body = ('<w:tbl><w:tblGrid><w:gridCol w:w="2880"/><w:gridCol w:w="2880"/></w:tblGrid>'
             '<w:tr><w:tc><w:tcPr><w:gridSpan w:val="2"/></w:tcPr>' + P("head") + '</w:tc></w:tr>'

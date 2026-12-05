@@ -164,6 +164,7 @@ class Table:
     rows: list[Row]
     grid_pt: list[float] = field(default_factory=list)
     ind_pt: float = 0.0                # w:tblInd (dxa) -- the table's left edge relative to the margin
+    align: str = "left"                # w:jc: left | center | right -- where the table sits in its container
 
 
 @dataclass

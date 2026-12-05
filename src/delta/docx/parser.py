@@ -484,6 +484,8 @@ def _table(el, ctx: _Ctx) -> Table:
     ti = el.find(f"{wq('tblPr')}/{wq('tblInd')}")
     if ti is not None and (ti.get(wq("type")) or "dxa") == "dxa":
         ind = twips_to_pt(ti.get(wq("w"))) or 0.0
+    jc = el.find(f"{wq('tblPr')}/{wq('jc')}")
+    align = {"center": "center", "right": "right", "end": "right"}.get(wval(jc) if jc is not None else None, "left")
     rows = []
     for tr in table_children(el, wq("tr")):
         cells = []
@@ -505,7 +507,7 @@ def _table(el, ctx: _Ctx) -> Table:
             h_rule = th.get(wq("hRule")) or "atLeast"
         rows.append(Row(cells, h_pt, h_rule))
     ctx.pending_break = False   # a break inside a cell never escapes the table (SorkWhare 1.3.1)
-    return Table(rows, grid_pt=grid, ind_pt=ind)
+    return Table(rows, grid_pt=grid, ind_pt=ind, align=align)
 
 
 def _section(sp, ctx: _Ctx) -> Section:

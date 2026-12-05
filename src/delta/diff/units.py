@@ -21,6 +21,9 @@ class Loc:
     ri: int
     ci: int
     cols: int
+    # inside a table nested in that cell: one (table index among the cell's tables, ri, ci, cols)
+    # per level down; () for a paragraph of the cell itself. Layout only: as_dict leaves it out.
+    inner: tuple = ()
 
     def as_dict(self) -> dict:
         return {"ti": self.ti, "ri": self.ri, "ci": self.ci, "cols": self.cols}
@@ -53,6 +56,33 @@ class Unit:
     part: str | None = None
 
 
+def table_cols(t: Table) -> int:
+    return len(t.grid_pt) or max((len(r.cells) for r in t.rows), default=0)
+
+
+def table_paragraphs(t: Table, ti: int) -> Iterator[tuple[Paragraph, Loc]]:
+    """Every paragraph of top-level table `t` (index ti) in cell order with its Loc; a table nested in
+    a cell gives its paragraphs, in place, a Loc carrying their path inside that cell."""
+    cols = table_cols(t)
+
+    def inside(blocks, path: tuple):
+        k = 0
+        for b in blocks:
+            if isinstance(b, Paragraph):
+                yield b, path
+            elif isinstance(b, Table):
+                ncols = table_cols(b)
+                for nri, row in enumerate(b.rows):
+                    for nci, cell in enumerate(row.cells):
+                        yield from inside(cell.blocks, path + ((k, nri, nci, ncols),))
+                k += 1
+
+    for ri, row in enumerate(t.rows):
+        for ci, cell in enumerate(row.cells):
+            for p, path in inside(cell.blocks, ()):
+                yield p, Loc(ti, ri, ci, cols, path)
+
+
 def walk(doc: Document) -> Iterator[tuple[Paragraph, Loc | None, Where]]:
     """Every paragraph in stream order (empty ones included) with its table location and its
     stream: a body paragraph, then the paragraphs of each note it references (first reference
@@ -78,11 +108,8 @@ def walk(doc: Document) -> Iterator[tuple[Paragraph, Loc | None, Where]]:
         if isinstance(b, Paragraph):
             yield from with_notes(b, None)
         elif isinstance(b, Table):
-            cols = len(b.grid_pt) or max((len(r.cells) for r in b.rows), default=0)
-            for ri, row in enumerate(b.rows):
-                for ci, cell in enumerate(row.cells):
-                    for p in iter_paragraphs(cell.blocks):
-                        yield from with_notes(p, Loc(ti, ri, ci, cols))
+            for p, loc in table_paragraphs(b, ti):
+                yield from with_notes(p, loc)
             ti += 1
 
     for kind in ("header", "footer"):
@@ -94,11 +121,8 @@ def walk(doc: Document) -> Iterator[tuple[Paragraph, Loc | None, Where]]:
                 if isinstance(b, Paragraph):
                     yield b, None, where
                 elif isinstance(b, Table):
-                    cols = len(b.grid_pt) or max((len(r.cells) for r in b.rows), default=0)
-                    for ri, row in enumerate(b.rows):
-                        for ci, cell in enumerate(row.cells):
-                            for p in iter_paragraphs(cell.blocks):
-                                yield p, Loc(ti, ri, ci, cols), where
+                    for p, loc in table_paragraphs(b, ti):
+                        yield p, loc, where
                     ti += 1
 
 
