@@ -185,7 +185,7 @@ def _append_rows(orig: list[Unit], rev: list[Unit], o_t: list[str], r_t: list[st
 
 
 JOIN_CAP = 250_000          # dels x ins of one changed block past which splits are not looked for
-EDITED_SHARE = 0.5          # an edited split: this share of each piece's letters unchanged, and of the whole's
+EDITED_SHARE = 0.5          # an edited split: this share of each piece's letters unchanged, and of both sides' shared
 EDITED_WORDS = 0.6          # a candidate piece: this share of its distinct words found in the whole paragraph
 FILLER_WORDS = 3            # a paragraph this short between two pieces (a page number) is left out of the group
 
@@ -235,9 +235,9 @@ def _joins(orig: list[Unit], rev: list[Unit], dels: list[int], ins: list[int], i
     separators, segments). A split is one deleted paragraph spelled by two or more consecutive
     inserted ones; a merge is the mirror. Exact first: a space between two pieces at most, or
     nothing (segments None). Then edited: the pieces joined by a space and word-diffed against the
-    whole, each piece and the whole at least half unchanged (EDITED_SHARE); the diff's segments
-    are kept. A short paragraph between two edited pieces (a page number a conversion left
-    behind) may be stepped over; it stays a row of its own."""
+    whole, each piece at least half unchanged and half of both sides' letters shared (EDITED_SHARE);
+    the diff's segments are kept. A short paragraph between two edited pieces (a page number a
+    conversion left behind) may be stepped over; it stays a row of its own."""
     if not dels or not ins or len(dels) * len(ins) > JOIN_CAP:
         return []
 
@@ -373,7 +373,9 @@ def _best_single(a: list[str], others: list[list[str]]) -> int:
 
 def _edited_fit(whole: Unit, pieces: list[Unit], kind: str) -> list[Seg] | None:
     """The word diff of `whole` against `pieces` joined by spaces (the original first), when each
-    piece and the whole keep at least EDITED_SHARE of their letters unchanged; else None."""
+    piece keeps at least EDITED_SHARE of its letters unchanged and the shared letters are at least
+    EDITED_SHARE of both sides' letters together (the whole may have gained or lost long text);
+    else None."""
     jt, jb, spans = _joined(pieces, [" "] * (len(pieces) - 1))
     a, b, ab, bb = (whole.text, jt, whole.bold_runs, jb) if kind == "split" else (jt, whole.text, jb, whole.bold_runs)
     if len(tokenize(a)) > INLINE_TOKEN_CAP or len(tokenize(b)) > INLINE_TOKEN_CAP:
@@ -396,7 +398,9 @@ def _edited_fit(whole: Unit, pieces: list[Unit], kind: str) -> list[Seg] | None:
                 if spans[k][0] <= at < spans[k][1]:
                     kept[k] += 1
         pos += len(s.t)
-    if total < EDITED_SHARE * _letters(whole.text):
+    # the whole against the pieces as paragraphs pair: shared letters over both sides' letters, so
+    # a joined paragraph that gained long notes still takes pieces it holds nearly whole
+    if 2 * total < EDITED_SHARE * (_letters(whole.text) + sum(_letters(u.text) for u in pieces)):
         return None
     if any(kept[k] < EDITED_SHARE * _letters(u.text) for k, u in enumerate(pieces)):
         return None

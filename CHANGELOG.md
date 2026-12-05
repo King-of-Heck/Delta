@@ -1,5 +1,14 @@
 # Delta changelog
 
+## Unreleased
+
+- Two paragraphs joined into one are now found when the joined paragraph also gained long new
+  text, such as an added note. Before, a paragraph that kept just under half of its own letters
+  from the two it was made from was shown as wholly deleted and wholly new; now it shows the
+  removed paragraph mark and only the words that changed. The same holds for a paragraph split in
+  two that lost long text. Each piece must still keep half its letters, and the shared letters
+  must be half of both sides' letters together, the measure paragraphs are paired by.
+
 ## v2.15.0 — Table fixes (2026-12-04)
 
 - Table cells that Word wraps in a content control (fill-in fields and checkboxes, as on a form)

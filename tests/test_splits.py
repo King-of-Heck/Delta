@@ -150,6 +150,32 @@ def test_of_two_like_clauses_the_pieces_go_to_the_one_they_were_cut_from():
     assert c.summary["total"] == _cmp(b, a).summary["total"]
 
 
+FIRST = "As per the review, the team asked whether it made sense to move the systems to a new provider."
+SECOND = "The difference was significant: the move was estimated at $25M against $7M to stay."
+JOINED = ("Further to the review, the team asked whether it made sense to move the systems to a new provider "
+          "[NTD: Supply Chain to advise whether other providers were also considered]. "
+          "The difference was significant: the move was estimated at $25M against $7M to stay "
+          "[NTD: Supply Chain to give the date this comparison went to the executive team and the meeting].")
+
+
+def test_joined_pieces_with_long_notes_added_are_still_a_merge_both_ways():
+    # the joined paragraph keeps under half its own letters (the notes are new), but the pieces
+    # are nearly whole in it: shared letters over both sides' letters, as paragraphs pair
+    c = _cmp(P(FIRST) + P(SECOND), P(JOINED))
+    assert [(r.join, r.oi, r.ni) for r in c.rows] == [("merge", 0, 0), ("merge", 1, 0)]
+    s = _cmp(P(JOINED), P(FIRST) + P(SECOND))
+    assert [(r.join, r.oi, r.ni) for r in s.rows] == [("split", 0, 0), ("split", 0, 1)]
+    _rebuilds(s)
+    assert c.summary["total"] == s.summary["total"]
+
+
+def test_two_short_lines_inside_a_long_new_paragraph_are_not_a_merge():
+    a = P("Payment terms.") + P("Thirty days.")
+    b = P("Payment terms are set out in the schedule and the invoice is due in thirty days after the "
+          "goods arrive, with interest on late amounts at the bank rate plus two per cent a year.")
+    assert all(r.join is None for r in _cmp(a, b).rows)
+
+
 def test_a_page_number_between_two_pieces_is_stepped_over():
     whole = "The warranty runs for twelve months from delivery and covers every defect in the goods."
     c = _cmp(P(whole), P("The warranty runs for twelve months from") + P("- 2 -")
