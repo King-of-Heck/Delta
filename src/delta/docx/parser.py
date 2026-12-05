@@ -312,7 +312,8 @@ def _run_props(rpr, para_rpr: dict, ctx: _Ctx) -> RunProps:
                     italic=bool(d.get("italic", False)), underline=bool(d.get("underline", False)),
                     font=d.get("font") or ctx.styles.defaults["font"],
                     size_pt=d.get("size_pt") or ctx.styles.defaults["size_pt"], color=d.get("color"),
-                    caps=bool(d.get("caps", False)), small_caps=bool(d.get("small_caps", False)))
+                    caps=bool(d.get("caps", False)), small_caps=bool(d.get("small_caps", False)),
+                    highlight=d.get("highlight"))
 
 
 def _paragraph(el, ctx: _Ctx) -> Paragraph:

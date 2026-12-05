@@ -8,9 +8,15 @@ from .ns import wq, wval, wbool, half_pt, twips_to_pt, _num
 
 _TAB_KINDS = {"start": "left", "end": "right"}
 # Clark names built once: these are looked up for every run and paragraph of a document.
-_B, _I, _U, _CAPS, _SMALL_CAPS, _RFONTS, _SZ, _COLOR, _ASCII = (
-    wq(t) for t in ("b", "i", "u", "caps", "smallCaps", "rFonts", "sz", "color", "ascii"))
-_RPR_TAGS = frozenset((_B, _I, _U, _CAPS, _SMALL_CAPS, _RFONTS, _SZ, _COLOR))
+_B, _I, _U, _CAPS, _SMALL_CAPS, _RFONTS, _SZ, _COLOR, _ASCII, _HIGHLIGHT = (
+    wq(t) for t in ("b", "i", "u", "caps", "smallCaps", "rFonts", "sz", "color", "ascii", "highlight"))
+_RPR_TAGS = frozenset((_B, _I, _U, _CAPS, _SMALL_CAPS, _RFONTS, _SZ, _COLOR, _HIGHLIGHT))
+# w:highlight's named colours as Word draws them (ST_HighlightColor); "none" is no highlight
+HIGHLIGHTS = {
+    "yellow": "ffff00", "green": "00ff00", "cyan": "00ffff", "magenta": "ff00ff", "blue": "0000ff",
+    "red": "ff0000", "darkBlue": "000080", "darkCyan": "008080", "darkGreen": "008000",
+    "darkMagenta": "800080", "darkRed": "800000", "darkYellow": "808000", "darkGray": "808080",
+    "lightGray": "c0c0c0", "black": "000000", "white": "ffffff"}
 _PPR_TAGS = frozenset(wq(t) for t in ("jc", "ind", "spacing", "keepNext", "keepLines", "contextualSpacing",
                                       "pageBreakBefore", "outlineLvl", "tabs", "pBdr", "numPr"))
 
@@ -58,6 +64,9 @@ def read_rpr(rpr) -> dict:
     if color is not None:
         v = wval(color)
         out["color"] = None if v is None or v.lower() == "auto" else v.lower()
+    hl = get(_HIGHLIGHT)
+    if hl is not None:
+        out["highlight"] = HIGHLIGHTS.get(wval(hl) or "none")
     return out
 
 

@@ -42,6 +42,7 @@ class RunProps:
     color: str | None = None
     caps: bool = False           # w:caps: drawn in capitals (the text itself is unchanged)
     small_caps: bool = False     # w:smallCaps: drawn in capitals too (Word's smaller capitals are not modelled)
+    highlight: str | None = None  # w:highlight as a 6-hex colour drawn behind the text; never compared
     style_bold: bool = False     # bold as drawn: the paragraph style's bold unless the run turns it off.
                                  # `bold` (the run's own w:b) is the compared property (parity with the reference).
     note: NoteRef | None = None  # this (empty) run is a footnote/endnote reference mark

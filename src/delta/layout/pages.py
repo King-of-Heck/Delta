@@ -25,6 +25,7 @@ class GlyphRun:
     cid: int | None
     rise: float = 0.0    # points above the line's baseline (a note reference mark)
     field: str | None = None    # "PAGE" | "NUMPAGES": this run is that field
+    highlight: str | None = None  # the document's own highlight colour (w:highlight), 6-hex
 
 
 @dataclass(frozen=True)
@@ -152,6 +153,8 @@ class Layout:
                  "i": g.italic, "u": g.underline, "clr": g.color, "m": g.mode, "fmt": g.fmt, "cid": g.cid}
             if g.rise:
                 d["rise"] = r(g.rise)
+            if g.highlight:           # only when present, so a page model without one reads as before
+                d["hl"] = g.highlight
             return d
 
         def line(ln: PlacedLine) -> dict:

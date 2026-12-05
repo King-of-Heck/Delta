@@ -20,7 +20,7 @@ def _glyph(r: Run, x: float, ctx: Ctx) -> GlyphRun:
     ctx.faces.setdefault(r.face.key, r.face)
     p = r.piece
     return GlyphRun(r.text, x, r.w, r.face.key, r.size, p.bold, p.italic, p.underline, p.color, p.mode, p.fmt, p.cid,
-                    r.rise, p.field)
+                    r.rise, p.field, p.highlight)
 
 
 def place_line(blk: ParaBlock, li: int, line: Line, base_x: float, y: float, container_w: float, ctx: Ctx) -> PlacedLine:

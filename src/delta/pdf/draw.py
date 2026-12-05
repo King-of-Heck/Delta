@@ -69,11 +69,14 @@ def run_style(g: GlyphRun, face: FontRef, rs: RenderSet, plain: bool = False) ->
 def draw_runs(line: PlacedLine, runs: list[GlyphRun], fonts: dict[str, FontRef], rs: RenderSet, painter,
               plain: bool = False, marks_mode: str | None = None) -> None:
     """Text and decorations of one list of glyph runs on one line (the marker or the body runs).
+    A highlighted run (w:highlight) gets a box of its colour the height of the line behind it first.
     With `marks_mode` ("del" on the original side, "ins" on the modified) every run of that mode
-    gets a tint box behind it first."""
+    gets a tint box behind it, over any highlight."""
     for g in runs:
         face = fonts[g.face]
         color, eff, fake_bold, fake_italic = run_style(g, face, rs, plain)
+        if g.highlight:
+            painter.box(g.x, line.top, g.w, line.height, g.highlight, role="highlight")
         if marks_mode is not None and g.mode == marks_mode:
             painter.box(g.x, line.top, g.w, line.height, tint(rs.category(g.mode, False).color))
         baseline = line.baseline - g.rise           # a reference mark sits above the baseline

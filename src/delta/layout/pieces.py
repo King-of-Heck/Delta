@@ -49,11 +49,12 @@ class Piece:
     field_text: str | None = None  # that field's cached result text: drawn where there is no live value
     image_w: float = 0.0           # an inline image: this piece has no text and is this wide a box
     image_h: float = 0.0
+    highlight: str | None = None   # the document's own highlight colour (w:highlight), 6-hex
 
     def style_key(self):
         return (self.mode, self.bold, self.italic, self.underline, self.font, self.size, self.color,
                 self.fmt, self.cid, self.caps, self.tab, self.rise, self.field, self.field_text,
-                self.image_w, self.image_h)
+                self.image_w, self.image_h, self.highlight)
 
 
 def visible(row: Row, opts: LayoutOptions) -> bool:
@@ -77,7 +78,7 @@ def merge_pieces(pieces: list[Piece]) -> list[Piece]:
         elif p.text or p.tab or p.image_w:
             out.append(Piece(p.text, p.mode, p.bold, p.italic, p.underline, p.font, p.size, p.color,
                              p.fmt, p.cid, p.caps, p.tab, p.rise, p.note, p.field, p.field_text,
-                             p.image_w, p.image_h))
+                             p.image_w, p.image_h, p.highlight))
     return out
 
 
@@ -92,7 +93,8 @@ def _mark(unit: Unit, ref, at: int, mode: str, side: str, cmp: Comparison) -> Pi
     key = cmp.note_rows.get((side, ref))
     if sp is None:
         return Piece(text, m, rise=True, note=key)
-    return Piece(text, m, sp.b or sp.style_bold, sp.i, sp.u, sp.f, sp.z, sp.clr, rise=True, note=key)
+    return Piece(text, m, sp.b or sp.style_bold, sp.i, sp.u, sp.f, sp.z, sp.clr, rise=True, note=key,
+                 highlight=sp.hl)
 
 
 def _slice(unit: Unit, s: int, e: int, mode: str, ranges, cid, refs=(), cmp: Comparison | None = None) -> list[Piece]:
@@ -134,7 +136,8 @@ def _slice(unit: Unit, s: int, e: int, mode: str, ranges, cid, refs=(), cmp: Com
             out.append(Piece(text, mode, fmt=fmt, cid=cid, tab=tab))
         else:
             out.append(Piece(text, mode, sp.b or sp.style_bold, sp.i, sp.u, sp.f, sp.z, sp.clr, fmt, cid,
-                             sp.caps or sp.small_caps, tab, field=sp.field, field_text=sp.field_text))
+                             sp.caps or sp.small_caps, tab, field=sp.field, field_text=sp.field_text,
+                             highlight=sp.hl))
     for off in sorted(marks):                       # marks at the very end of the text
         for ref, side in marks[off]:
             out.append(_mark(unit, ref, off, mode, side, cmp))
@@ -203,7 +206,8 @@ def row_pieces(cmp: Comparison, row: Row, opts: LayoutOptions) -> list[Piece]:
         out.extend(_slice(unit, start, start + n, seg.m, ranges if seg.m == "eq" else [], seg.cid, refs, cmp))
         if out and _needs_gap(segs, k, opts):
             p = out[-1]
-            out.append(Piece(" ", "eq", p.bold, p.italic, False, p.font, p.size, p.color, caps=p.caps))
+            out.append(Piece(" ", "eq", p.bold, p.italic, False, p.font, p.size, p.color, caps=p.caps,
+                             highlight=p.highlight))
     lead_unit = ou if (opts.side == "original" and ou is not None) else (ru or ou)
     if lead_unit is not None and lead_unit.lead_tabs and out:
         out.insert(0, Piece("", out[0].mode, tab=lead_unit.lead_tabs))

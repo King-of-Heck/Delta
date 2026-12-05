@@ -18,6 +18,10 @@
 - A table cell's only paragraph replaced by another (a value, a name, a checkbox ticked or
   cleared) is now shown as one edited paragraph in its cell, the old and new text on one line.
   Before, when they shared no words, the old text and the new were drawn on separate lines.
+- Word's text highlighting (the highlighter pen, any of its colours) is now drawn behind the
+  highlighted words, on the redline, the side panes and the PDF, for unchanged, inserted and
+  deleted text alike. A paragraph style's highlight is drawn too. Adding or removing a highlight
+  is not compared or counted.
 - Change numbers now run in the order the page shows them. Before, a new paragraph standing
   before an edited one in the same stretch of changes took a later number than the edited one.
 
