@@ -1,6 +1,6 @@
 # Delta changelog
 
-## Unreleased
+## v2.16.0 — Better matching and highlighting (2026-12-09)
 
 - Two paragraphs joined into one are now found when the joined paragraph also gained long new
   text, such as an added note. Before, a paragraph that kept just under half of its own letters
